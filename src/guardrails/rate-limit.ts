@@ -10,11 +10,8 @@ const IP_WINDOW_SECONDS = 60;
 const SESSION_MAX_TURNS = 25; // Max 25 turns per session
 
 export async function rateLimitMiddleware(req: Request, res: Response, next: NextFunction): Promise<void> {
-  const ip = (
-    (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
-    req.socket.remoteAddress ||
-    '127.0.0.1'
-  ).replace(/[^a-zA-Z0-9_.:-]/g, '');
+  // server.ts trusts only the configured hosting proxy in production. Use Express's resolved IP.
+  const ip = (req.ip || req.socket.remoteAddress || 'unknown').replace(/[^a-zA-Z0-9_.:-]/g, '');
 
   const sessionId = req.body?.sessionId || 'default-session';
 
@@ -80,7 +77,11 @@ export async function rateLimitMiddleware(req: Request, res: Response, next: Nex
 
     next();
   } catch (err: any) {
-    console.warn('[WARN] Rate limiter fallback allowed request:', err.message);
+    console.warn('[WARN] Redis rate limiter unavailable:', err.message);
+    if (process.env.NODE_ENV === 'production') {
+      res.status(503).json({ error: 'Rate limiting is temporarily unavailable. Please try again shortly.' });
+      return;
+    }
     next();
   }
 }

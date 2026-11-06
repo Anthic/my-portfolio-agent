@@ -35,13 +35,15 @@ export class SessionMemory {
   }
 
   static async appendMessage(sessionId: string, message: ChatMessage): Promise<void> {
+    await this.appendMessages(sessionId, [message]);
+  }
+
+  static async appendMessages(sessionId: string, messages: ChatMessage[]): Promise<void> {
     if (!sessionId) return;
 
     const history = await this.getHistory(sessionId);
-    history.push({
-      ...message,
-      timestamp: Date.now(),
-    });
+    const timestamp = Date.now();
+    history.push(...messages.map((message) => ({ ...message, timestamp })));
 
     // Keep sliding window of latest messages
     const trimmed = history.slice(-MAX_HISTORY_MESSAGES);

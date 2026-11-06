@@ -6,9 +6,10 @@ dotenv.config();
 const envSchema = z.object({
   PORT: z.string().default('4000').transform((val) => parseInt(val, 10)),
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
+  FRONTEND_ORIGINS: z.string().optional().or(z.literal('')),
 
   // LLM Providers
-  GEMINI_API_KEY: z.string().min(1, 'GEMINI_API_KEY is required'),
+  GEMINI_API_KEY: z.string().optional().or(z.literal('')),
   GROQ_API_KEY: z.string().optional().or(z.literal('')),
   OPENROUTER_API_KEY: z.string().optional().or(z.literal('')),
 
@@ -32,6 +33,14 @@ const envSchema = z.object({
   // Security
   TURNSTILE_SECRET: z.string().optional().or(z.literal('')),
   ADMIN_PASSWORD: z.string().optional().or(z.literal('')),
+}).superRefine((values, context) => {
+  if (!values.GEMINI_API_KEY && !values.GROQ_API_KEY) {
+    context.addIssue({
+      code: 'custom',
+      path: ['GROQ_API_KEY'],
+      message: 'Configure at least one LLM key: GEMINI_API_KEY or GROQ_API_KEY.',
+    });
+  }
 });
 
 const parsedEnv = envSchema.safeParse(process.env);

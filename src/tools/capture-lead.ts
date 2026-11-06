@@ -13,7 +13,6 @@ export async function executeCaptureLead(args: unknown): Promise<string> {
 
   const lead = parseResult.data;
 
- 
   try {
     const { error } = await supabase.from('leads').insert([
       {
@@ -30,17 +29,19 @@ export async function executeCaptureLead(args: unknown): Promise<string> {
 
     if (error) {
       console.error('[ERROR] Supabase lead insertion error:', error.message);
+      return "I couldn't save your contact details just now. Please email Anthic directly at anthickumarsingh2@gmail.com.";
     } else {
-      console.log(`[INFO] Lead recorded in Supabase for ${lead.name}`);
+      console.log('[INFO] Lead recorded in Supabase.');
     }
-  } catch (dbErr: any) {
-    console.error('[ERROR] Database exception in executeCaptureLead:', dbErr.message);
+  } catch (dbErr) {
+    console.error('[ERROR] Database exception in executeCaptureLead:', dbErr instanceof Error ? dbErr.message : 'unknown error');
+    return "I couldn't save your contact details just now. Please email Anthic directly at anthickumarsingh2@gmail.com.";
   }
 
-
-  // Await notification delivery so serverless function does not freeze before HTTP dispatch
-  await NotificationDispatcher.dispatchLeadNotification(lead);
-
-
-  return `Thank you, ${lead.name}! I have securely recorded your details and sent an instant priority notification directly to Anthic's phone and email. He will reach out to you as soon as possible.`;
+  const sent = await NotificationDispatcher.dispatchLeadNotification(lead);
+  const successfulChannels = Object.entries(sent).filter(([, ok]) => ok).map(([name]) => name);
+  if (successfulChannels.length > 0) {
+    return `Thank you, ${lead.name}. Your contact details have been saved, and Anthic was notified via ${successfulChannels.join(', ')}. He will follow up as soon as possible.`;
+  }
+  return `Thank you, ${lead.name}. Your contact details have been saved, but the notification could not be delivered right now. Please email Anthic directly at anthickumarsingh2@gmail.com if you need a quicker reply.`;
 }

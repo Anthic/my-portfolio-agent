@@ -31,10 +31,21 @@ export function sanitizeMiddleware(req: Request, res: Response, next: NextFuncti
     return;
   }
 
+  const sessionId = req.body?.sessionId;
+  if (sessionId !== undefined && (
+    typeof sessionId !== 'string' ||
+    sessionId.length < 8 ||
+    sessionId.length > 128 ||
+    !/^[a-zA-Z0-9_-]+$/.test(sessionId)
+  )) {
+    res.status(400).json({ error: 'Invalid sessionId.' });
+    return;
+  }
+
   // 2. Prompt Injection Check
   for (const pattern of INJECTION_PATTERNS) {
     if (pattern.test(message)) {
-      console.warn(`[SECURITY] Prompt injection pattern detected from user query: "${message.slice(0, 50)}..."`);
+      console.warn('[SECURITY] Prompt injection pattern detected.');
       
       // If client requests SSE stream, return SSE deflection
       if (req.headers.accept?.includes('text/event-stream') || req.path === '/api/chat') {

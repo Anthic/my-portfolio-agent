@@ -12,8 +12,22 @@ import { sendTelegramReferralAlert } from './notify/telegram.js';
 
 const app = express();
 
-app.use(cors({ origin: '*' }));
-app.use(express.json());
+const allowedOrigins = (env.FRONTEND_ORIGINS || '')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+if (env.NODE_ENV === 'production') app.set('trust proxy', 1);
+app.use(cors({
+  origin(origin, callback) {
+    if (!origin || env.NODE_ENV !== 'production' || allowedOrigins.includes(origin)) {
+      callback(null, true);
+      return;
+    }
+    callback(new Error('Origin is not allowed by CORS'));
+  },
+}));
+app.use(express.json({ limit: '16kb' }));
 
 // 1. Health Check Endpoint
 app.get('/health', async (_req: Request, res: Response) => {
@@ -98,11 +112,12 @@ app.post('/api/track', async (req: Request, res: Response): Promise<void> => {
 // 3. Chat SSE Streaming Endpoint with Guardrails
 app.post(
   '/api/chat',
+  sanitizeMiddleware,
   turnstileMiddleware,
   rateLimitMiddleware,
-  sanitizeMiddleware,
   async (req: Request, res: Response): Promise<void> => {
-    const { message, sessionId = 'default-session' } = req.body || {};
+    const { message, sessionId } = req.body || {};
+    const safeSessionId = typeof sessionId === 'string' ? sessionId : 'default-session';
 
     // Set SSE Streaming Headers
     res.setHeader('Content-Type', 'text/event-stream');
@@ -111,18 +126,15 @@ app.post(
     res.flushHeaders();
 
     try {
-      const history = await SessionMemory.getHistory(sessionId);
-
-      let fullAssistantResponse = '';
+      const history = await SessionMemory.getHistory(safeSessionId);
 
       await LLMRouter.streamChat(message, history, {
         // Emit tool execution event to client widget
-        onToolCall: (toolName: string, toolArgs: any) => {
+        onToolCall: (toolName: string) => {
           res.write(
             `data: ${JSON.stringify({
               type: 'tool_call',
               tool: toolName,
-              args: toolArgs,
             })}\n\n`
           );
         },
@@ -132,33 +144,32 @@ app.post(
         },
         // On completion, persist turn to Redis and Supabase
         onFinish: async (fullText: string) => {
-          fullAssistantResponse = fullText;
-          res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
-          res.end();
-
-          // Async save to memory and supabase
-          await SessionMemory.appendMessage(sessionId, { role: 'user', content: message });
-          await SessionMemory.appendMessage(sessionId, { role: 'assistant', content: fullText });
-
+          // Save once per turn; report completion only after persistence attempts finish.
           try {
-            await supabase.from('chats').insert([
-              { session_id: sessionId, role: 'user', content: message },
-              { session_id: sessionId, role: 'assistant', content: fullText },
+            await SessionMemory.appendMessages(safeSessionId, [
+              { role: 'user', content: message },
+              { role: 'assistant', content: fullText },
             ]);
-          } catch (dbErr: any) {
-            console.warn(`[WARN] Failed to log chat in Supabase: ${dbErr.message}`);
+            const { error } = await supabase.from('chats').insert([
+              { session_id: safeSessionId, role: 'user', content: message },
+              { session_id: safeSessionId, role: 'assistant', content: fullText },
+            ]);
+            if (error) console.warn('[WARN] Chat logging failed:', error.message);
+          } catch (dbErr) {
+            console.warn('[WARN] Chat persistence failed:', dbErr instanceof Error ? dbErr.message : 'unknown error');
           }
-        },
-        onError: (err: Error) => {
-          console.error('[ERROR] Chat stream error:', err);
-          res.write(`data: ${JSON.stringify({ error: err.message })}\n\n`);
-          res.end();
+          if (!res.writableEnded) {
+            res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
+            res.end();
+          }
         },
       });
     } catch (err: any) {
       console.error('[ERROR] /api/chat error:', err);
-      res.write(`data: ${JSON.stringify({ error: 'Internal agent error' })}\n\n`);
-      res.end();
+      if (!res.writableEnded) {
+        res.write(`data: ${JSON.stringify({ error: 'Internal agent error' })}\n\n`);
+        res.end();
+      }
     }
   }
 );

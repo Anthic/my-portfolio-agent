@@ -53,9 +53,8 @@ export async function sendTelegramLeadAlert(lead: LeadNotificationPayload): Prom
     await axios.post(`https://api.telegram.org/bot${token}/sendMessage`, {
       chat_id: chatId,
       text,
-      parse_mode: 'Markdown',
       reply_markup: inlineButtons.length > 0 ? { inline_keyboard: inlineButtons } : undefined,
-    });
+    }, { timeout: 5000 });
     console.log(`[INFO] Telegram lead alert sent for ${lead.name}`);
     return true;
   } catch (err: any) {
@@ -86,9 +85,8 @@ export async function sendTelegramReferralAlert(
     await axios.post(`https://api.telegram.org/bot${token}/sendMessage`, {
       chat_id: chatId,
       text,
-      parse_mode: 'Markdown',
       disable_notification: true, // Silent ping
-    });
+    }, { timeout: 5000 });
     console.log(`[INFO] Telegram referral ping sent for ref: ${ref}`);
     return true;
   } catch (err: any) {

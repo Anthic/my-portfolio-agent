@@ -14,13 +14,13 @@ export async function sendSmsLeadAlert(lead: LeadNotificationPayload): Promise<b
 
   try {
   
-    await axios.post('http://bulksmsbd.net/api/smsapi', {
+    await axios.post('https://bulksmsbd.net/api/smsapi', {
       api_key: apiKey,
       type: 'text',
       number: phone,
       senderid: '880961761xxxx',
-      message: message.slice(0, 155), 
-    });
+      message: message.slice(0, 155),
+    }, { timeout: 5000 });
     console.log('[INFO] Offline SMS alert dispatched');
     return true;
   } catch (err: any) {

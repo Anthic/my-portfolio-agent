@@ -22,11 +22,7 @@ export async function turnstileMiddleware(req: Request, res: Response, next: Nex
   }
 
   try {
-    const remoteIp = (
-      (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
-      req.socket.remoteAddress ||
-      ''
-    );
+    const remoteIp = req.ip || req.socket.remoteAddress || '';
 
     const formData = new URLSearchParams();
     formData.append('secret', secret);
@@ -35,6 +31,7 @@ export async function turnstileMiddleware(req: Request, res: Response, next: Nex
 
     const result = await axios.post('https://challenges.cloudflare.com/turnstile/v0/siteverify', formData, {
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      timeout: 5000,
     });
 
     if (result.data.success) {

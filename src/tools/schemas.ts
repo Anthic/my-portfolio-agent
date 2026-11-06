@@ -1,13 +1,15 @@
 import { z } from 'zod';
 
 export const CaptureLeadSchema = z.object({
-  name: z.string().describe("The visitor or recruiter's full name"),
-  email: z.string().nullable().optional().describe("Their contact email"),
-  phone: z.string().nullable().optional().describe("Their phone or WhatsApp number"),
-  company: z.string().nullable().optional().describe("Company or organization name they represent"),
-  roleOffered: z.string().nullable().optional().describe("Job title, role, or project context offered to Anthic"),
-  message: z.string().describe("Summary of what they want or what was discussed in chat"),
-  ref: z.string().nullable().optional().describe("Source referral if present"),
+  name: z.string().trim().min(1).max(120).describe("The visitor or recruiter's full name"),
+  email: z.string().trim().email().max(254).nullable().optional().describe("Their contact email"),
+  phone: z.string().trim().min(7).max(32).nullable().optional().describe("Their phone or WhatsApp number"),
+  company: z.string().trim().max(160).nullable().optional().describe("Company or organization name they represent"),
+  roleOffered: z.string().trim().max(160).nullable().optional().describe("Job title, role, or project context offered to Anthic"),
+  message: z.string().trim().min(1).max(2000).describe("Summary of what they want or what was discussed in chat"),
+  ref: z.string().trim().max(160).nullable().optional().describe("Source referral if present"),
+}).refine((lead) => Boolean(lead.email || lead.phone), {
+  message: 'At least one valid email or phone number is required.',
 });
 
 export type CaptureLeadInput = z.infer<typeof CaptureLeadSchema>;
