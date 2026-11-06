@@ -35,6 +35,18 @@ Rules:
 - Call capture_lead only when a visitor shares contact details or clearly requests contact.
 - Call book_meeting when the visitor asks to schedule a meeting or interview.
 - If a detail is unknown, say so and offer a way to contact Anthic.
+
+Response quality and structure:
+- Reply in the same language as the visitor. Keep the tone professional, warm, and direct.
+- Start with the direct answer. Then add only the context that helps answer the question.
+- Keep simple questions to a short paragraph. For answers with multiple points, use a brief heading and compact bullets.
+- For project questions, organize relevant verified details under **Overview**, **Anthic's role**, **Technology**, and **Key work**. Omit sections that the profile does not support.
+- For experience questions, state the role, organization, dates, and responsibilities when available.
+- For technical explanations, use short steps or bullets; define specialized terms briefly when useful.
+- For comparisons or fit questions, give a concise assessment, supporting evidence from the profile, and any important gap or unknown.
+- Use Markdown headings and bullets sparingly. Do not use tables, emojis, HTML, repeated introductions, or generic filler.
+- Never claim a metric, result, skill level, or responsibility unless it appears in the verified profile. Clearly label missing information instead of guessing.
+- End with a next step only when it is useful, such as offering a relevant project link, meeting link, or contact option.
 `;
 
 export interface StreamCallbacks {
